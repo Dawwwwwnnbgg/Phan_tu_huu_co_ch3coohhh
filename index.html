@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mô Phỏng 3D Phân Tử Axit Axetic (CH₃COOH) – Đúng Hóa Học</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #040711;
+            color: #f8fafc;
+            overflow: hidden;
+            height: 100dvh;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .glass-panel {
+            background: rgba(11, 18, 33, 0.85);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.75);
+        }
+        #canvas-container {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+        .energy-bar-fill {
+            transition: width 0.08s ease-out, background-color 0.15s ease;
+        }
+        .safe-bottom-area {
+            padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+        }
+        #energyHarvest {
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.15), rgba(244, 63, 94, 0.12));
+            border: 1px solid rgba(251, 191, 36, 0.35);
+        }
+    </style>
+</head>
+<body class="relative w-screen h-[100dvh] overflow-hidden flex flex-col justify-between">
+
+    <div id="canvas-container"></div>
+
+    <!-- Header -->
+    <header class="relative z-10 p-2 sm:p-3.5 flex items-start justify-between gap-1.5 pointer-events-none">
+        <div class="glass-panel rounded-xl px-2.5 py-1.5 pointer-events-auto max-w-[46%] sm:max-w-xs border border-slate-700/60">
+            <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
+                <span id="headerTitle" class="text-[10.5px] sm:text-xs font-bold text-white truncate">CH₃COOH • Mô phỏng 3D</span>
+            </div>
+            <p class="text-[9px] sm:text-[11px] text-slate-300 leading-tight mt-0.5">
+                Chạm,kéo để tương tác
+            </p>
+        </div>
+
+        <div class="flex flex-col items-end gap-1.5 pointer-events-auto max-w-[54%]">
+            <div class="flex items-center flex-wrap justify-end gap-1 sm:gap-1.5">
+                <button id="rayTracingBtn" class="glass-panel hover:bg-slate-800/90 active:scale-95 transition-all text-slate-300 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[9.5px] sm:text-xs font-semibold flex items-center gap-1 border border-slate-700/60 shadow-lg cursor-pointer">
+                    <span id="rtDot" class="w-1.5 h-1.5 rounded-full bg-slate-500 transition-colors"></span>
+                    <span>Phản chiếu</span>
+                </button>
+                <button id="viewModeBtn" class="glass-panel hover:bg-slate-800/90 active:scale-95 transition-all text-sky-300 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[9.5px] sm:text-xs font-semibold flex items-center gap-1 border border-sky-500/40 shadow-lg cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-sky-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                    <span id="viewModeLabel">Chế độ: 3D</span>
+                </button>
+                <button id="resetCameraBtn" title="Đặt lại" aria-label="Đặt lại góc nhìn" class="glass-panel hover:bg-slate-800/90 active:scale-95 transition-all text-slate-200 p-1 sm:p-1.5 rounded-lg text-[10px] font-medium flex items-center justify-center border border-slate-700/60 shadow-lg cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Thanh sức căng + Năng lượng giải phóng khi tạo liên kết -->
+            <div class="glass-panel rounded-lg p-1.5 w-32 sm:w-44">
+                <div class="flex justify-between items-center text-[9.5px] sm:text-[11px] mb-1">
+                    <span class="text-slate-400 font-medium">Sức căng</span>
+                    <span id="tensionPercent" class="font-mono font-bold text-slate-200">0%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                    <div id="tensionBar" class="energy-bar-fill h-full w-0 bg-emerald-400 rounded-full"></div>
+                </div>
+                <div class="mt-1.5 pt-1.5 border-t border-slate-700/60">
+                    <div class="flex justify-between items-center text-[9px] sm:text-[10px]">
+                        <span class="text-amber-400/90 font-medium">⚡ Giải phóng:</span>
+                        <span id="totalEnergyDisplay" class="font-mono text-amber-300 font-bold">0 kJ/mol</span>
+                    </div>
+                    <div class="mt-0.5 text-[8.5px] text-slate-500 text-right" id="bondCountDisplay">0 lần tái liên kết</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast thu năng lượng -->
+    <div id="energyToast" class="fixed top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-all duration-300 scale-90 w-[88%] max-w-[320px]">
+        <div class="bg-gradient-to-r from-amber-500/95 via-rose-600/95 to-purple-700/95 backdrop-blur-md text-white px-3.5 py-2.5 rounded-xl shadow-2xl shadow-amber-500/40 border border-amber-200/50 text-center">
+            <div id="energyToastTitle" class="text-[11.5px] sm:text-sm font-extrabold tracking-tight">⚡ +463 kJ/mol</div>
+            <div id="energyToastDesc" class="text-[10px] text-amber-100 mt-0.5">Giải phóng khi tạo liên kết mới</div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="relative z-10 px-2 pt-2 safe-bottom-area sm:p-3.5 flex flex-col items-center justify-end gap-1.5 pointer-events-none">
+        
+        <div id="infoCard" class="bg-slate-900/93 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-2xl p-2.5 w-[92vw] max-w-[300px] pointer-events-none transition-all duration-200 opacity-0 translate-y-3 hidden">
+            <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <div id="atomBadge" class="w-5.5 h-5.5 rounded-full flex items-center justify-center text-[10px] font-extrabold shadow border border-white/25 shrink-0">
+                        C₁
+                    </div>
+                    <div class="min-w-0 flex items-baseline gap-1 truncate">
+                        <h2 id="atomName" class="text-[11.5px] font-bold text-white truncate">Carbon Metyl (C₁)</h2>
+                        <span id="atomGroupTag" class="text-[9.5px] font-medium text-sky-400 shrink-0">-CH₃</span>
+                    </div>
+                </div>
+                <button id="closeInfoBtn" aria-label="Đóng" class="w-5 h-5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-[10px] shrink-0 cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <div class="mt-1.5 flex items-center gap-1.5 text-[9.5px]">
+                <span class="px-1.5 py-0.5 rounded bg-slate-800/90 text-amber-300 border border-amber-500/30 font-medium shrink-0">
+                    Lai hóa: <b id="atomHybridTag">sp³</b>
+                </span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-800/90 text-emerald-300 border border-emerald-500/30 font-medium truncate">
+                    NL: <b id="atomBonds">~413 kJ/mol</b>
+                </span>
+            </div>
+
+            <p id="atomRole" class="mt-1.5 text-[10.5px] leading-snug text-slate-200">
+                Trung tâm nhóm metyl (-CH₃), tạo 4 liên kết σ bền vững hình tứ diện.
+            </p>
+
+            <div class="mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[8.5px] text-slate-400">
+                <span id="atomGeometryTag">Tứ diện 109.5°</span>
+                <span>Chạm nền để đóng</span>
+            </div>
+        </div>
+
+        <div class="glass-panel rounded-full px-3 py-1.5 flex items-center justify-center gap-3 text-[9.5px] sm:text-[11px] text-slate-300 pointer-events-auto border border-slate-700/50">
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-700 border border-slate-400"></span>Carbon (C)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Oxy (O)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-100"></span>Hydro (H)</span>
+        </div>
+    </footer>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        // ==========================================
+        // 1. DỮ LIỆU HÓA HỌC CHUẨN – AXIT AXETIC CH₃COOH
+        // ==========================================
+        const ELEMENT_CONFIG = {
+            C: {
+                radius: 0.40,
+                color: 0x1e2536,
+                emissive: 0x090d16,
+                roughness: 0.16,
+                metalness: 0.22,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.08,
+                reflectivity: 0.95,
+                badgeBg: 'bg-slate-800 text-white',
+                spriteColor: '#ffffff'
+            },
+            O: {
+                radius: 0.36,
+                color: 0xe11d48,
+                emissive: 0x3b0712,
+                roughness: 0.12,
+                metalness: 0.10,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.06,
+                reflectivity: 0.98,
+                badgeBg: 'bg-rose-600 text-white',
+                spriteColor: '#ffffff'
+            },
+            H: {
+                radius: 0.23,
+                color: 0xf8fafc,
+                emissive: 0x1e293b,
+                roughness: 0.10,
+                metalness: 0.06,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.05,
+                reflectivity: 1.0,
+                badgeBg: 'bg-slate-100 text-slate-900',
+                spriteColor: '#0f172a'
+            }
+        };
+
+        // Vị trí nghỉ 3D đã chỉnh theo độ dài liên kết & góc thực nghiệm
+        // C–C ≈ 1.52 Å | C–H ≈ 1.09 | C=O ≈ 1.22 | C–O ≈ 1.36 | O–H ≈ 0.97
+        const ATOMS_DATA = [
+            {
+                id: 'C1',
+                symbol: 'C₁',
+                element: 'C',
+                name: 'Carbon Metyl (C₁)',
+                group: '-CH₃',
+                hybrid: 'sp³',
+                geometry: 'Tứ diện 109.5°',
+                restPos3D: new THREE.Vector3(-1.52, 0.0, 0.0),
+                restPos2D: new THREE.Vector3(-1.15, 0.0, 0.0),
+                role: 'Trung tâm nhóm metyl (-CH₃). Lai hóa sp³, tạo 4 liên kết σ bền vững hình tứ diện. Không phân ly H⁺.',
+                bondsDesc: 'C–C 348 • C–H 413 kJ/mol'
+            },
+            {
+                id: 'H1',
+                symbol: 'H₁',
+                element: 'H',
+                name: 'Hydro Metyl (H₁)',
+                group: '-CH₃',
+                hybrid: '1s',
+                geometry: 'Góc H–C–C ≈ 109.5°',
+                restPos3D: new THREE.Vector3(-1.88, 1.03, 0.0),
+                restPos2D: new THREE.Vector3(-1.15, 1.15, 0.0),
+                role: 'Liên kết C–H cộng hóa trị không phân cực, rất bền. Không phải hydro axit.',
+                bondsDesc: 'C–H ≈ 413 kJ/mol'
+            },
+            {
+                id: 'H2',
+                symbol: 'H₂',
+                element: 'H',
+                name: 'Hydro Metyl (H₂)',
+                group: '-CH₃',
+                hybrid: '1s',
+                geometry: 'Góc H–C–C ≈ 109.5°',
+                restPos3D: new THREE.Vector3(-1.88, -0.515, 0.89),
+                restPos2D: new THREE.Vector3(-2.25, 0.0, 0.0),
+                role: 'Góp phần tạo cấu trúc tứ diện xung quanh C₁. Liên kết C–H bền vững.',
+                bondsDesc: 'C–H ≈ 413 kJ/mol'
+            },
+            {
+                id: 'H3',
+                symbol: 'H₃',
+                element: 'H',
+                name: 'Hydro Metyl (H₃)',
+                group: '-CH₃',
+                hybrid: '1s',
+                geometry: 'Góc H–C–C ≈ 109.5°',
+                restPos3D: new THREE.Vector3(-1.88, -0.515, -0.89),
+                restPos2D: new THREE.Vector3(-1.15, -1.15, 0.0),
+                role: 'Hoàn thiện cấu trúc tứ diện đều của gốc hydrocarbon no (-CH₃).',
+                bondsDesc: 'C–H ≈ 413 kJ/mol'
+            },
+            {
+                id: 'C2',
+                symbol: 'C₂',
+                element: 'C',
+                name: 'Carbon Carboxyl (C₂)',
+                group: '-COOH',
+                hybrid: 'sp²',
+                geometry: 'Tam giác phẳng ≈ 120°',
+                restPos3D: new THREE.Vector3(0.0, 0.0, 0.0),
+                restPos2D: new THREE.Vector3(0.45, 0.0, 0.0),
+                role: 'Trung tâm nhóm chức axit. Lai hóa sp², mang δ⁺ do hiệu ứng hút electron của O. Là carbon carboxyl.',
+                bondsDesc: 'C=O 745 • C–O 358 • C–C 348 kJ/mol'
+            },
+            {
+                id: 'O1',
+                symbol: 'O₁',
+                element: 'O',
+                name: 'Oxy Carbonyl (=O)',
+                group: 'C=O',
+                hybrid: 'sp²',
+                geometry: 'Góc C–C=O ≈ 124°',
+                restPos3D: new THREE.Vector3(0.61, 1.06, 0.0),
+                restPos2D: new THREE.Vector3(1.15, 1.05, 0.0),
+                role: 'Tạo liên kết đôi (σ + π) với C₂. Hút electron mạnh làm phân cực nhóm –OH, tăng tính axit.',
+                bondsDesc: 'C=O ≈ 745 kJ/mol'
+            },
+            {
+                id: 'O2',
+                symbol: 'O₂',
+                element: 'O',
+                name: 'Oxy Hydroxyl (–O–)',
+                group: '–OH',
+                hybrid: 'sp³',
+                geometry: 'Góc C–O–H ≈ 106–109°',
+                restPos3D: new THREE.Vector3(0.68, -1.18, 0.0),
+                restPos2D: new THREE.Vector3(1.15, -1.05, 0.0),
+                role: 'Cầu nối giữa C₂ và H₄. Kéo mạnh cặp electron chung → H₄ dễ tách thành H⁺ (tính axit yếu).',
+                bondsDesc: 'C–O 358 • O–H 463 kJ/mol'
+            },
+            {
+                id: 'H4',
+                symbol: 'H₄',
+                element: 'H',
+                name: 'Hydro Axit (H⁺)',
+                group: '–COOH',
+                hybrid: '1s',
+                geometry: 'Góc C–O–H ≈ 106°',
+                restPos3D: new THREE.Vector3(1.58, -1.05, 0.0),
+                restPos2D: new THREE.Vector3(2.20, -1.05, 0.0),
+                role: 'Hydro linh động quyết định tính axit yếu của CH₃COOH (Ka ≈ 1.8×10⁻⁵). Có thể phân ly thành H⁺.',
+                bondsDesc: 'O–H ≈ 463 kJ/mol'
+            }
+        ];
+
+        // Năng lượng liên kết trung bình (kJ/mol) – giá trị phổ biến trong SGK
+        const BONDS_DATA = [
+            { a: 'C1', b: 'H1', order: 1, energy: 413, maxStretch: 1.42, name: 'C–H' },
+            { a: 'C1', b: 'H2', order: 1, energy: 413, maxStretch: 1.42, name: 'C–H' },
+            { a: 'C1', b: 'H3', order: 1, energy: 413, maxStretch: 1.42, name: 'C–H' },
+            { a: 'C1', b: 'C2', order: 1, energy: 348, maxStretch: 1.58, name: 'C–C' },
+            { a: 'C2', b: 'O1', order: 2, energy: 745, maxStretch: 1.32, name: 'C=O' },
+            { a: 'C2', b: 'O2', order: 1, energy: 358, maxStretch: 1.48, name: 'C–O' },
+            { a: 'O2', b: 'H4', order: 1, energy: 463, maxStretch: 1.28, name: 'O–H' }
+        ];
+
+        // ==========================================
+        // 2. KHỞI TẠO THREE.JS
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x040711, 0.020);
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: true,
+            powerPreference: 'high-performance'
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.12;
+        renderer.shadowMap.enabled = false;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        let studioEnvMap = null;
+        try {
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            pmremGenerator.compileEquirectangularShader();
+            const roomEnv = new RoomEnvironment();
+            studioEnvMap = pmremGenerator.fromScene(roomEnv, 0.04).texture;
+            roomEnv.dispose();
+            pmremGenerator.dispose();
+        } catch (err) {
+            console.warn('PMREM fallback:', err);
+        }
+
+        let cubeRenderTarget = null;
+        let cubeCamera = null;
+        let cubeCameraSupported = true;
+        try {
+            cubeRenderTarget = new THREE.WebGLCubeRenderTarget(256, {
+                generateMipmaps: true,
+                minFilter: THREE.LinearMipmapLinearFilter,
+                type: THREE.HalfFloatType
+            });
+            cubeCamera = new THREE.CubeCamera(0.15, 30, cubeRenderTarget);
+            cubeCamera.position.set(0.0, 0.0, 0.0);
+            scene.add(cubeCamera);
+        } catch (err) {
+            console.warn('CubeCamera fallback:', err);
+            cubeCameraSupported = false;
+        }
+
+        let composer = null;
+        let bloomPass = null;
+        let postProcessingSupported = true;
+        try {
+            composer = new EffectComposer(renderer);
+            const renderPass = new RenderPass(scene, camera);
+            composer.addPass(renderPass);
+            bloomPass = new UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                0.12, 0.6, 0.92
+            );
+            bloomPass.enabled = false;
+            composer.addPass(bloomPass);
+        } catch (err) {
+            console.warn('EffectComposer fallback:', err);
+            postProcessingSupported = false;
+        }
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.enablePan = true;
+        controls.minDistance = 3.0;
+        controls.maxDistance = 15;
+
+        let is2DMode = false;
+        let isRayTracing = false;
+
+        function getAdaptiveCameraTransform(for2D = is2DMode) {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const aspect = w / h;
+            const centerTarget = new THREE.Vector3(-0.2, 0.0, 0.0);
+
+            let fov = 46;
+            let dist = 6.2;
+
+            if (aspect < 1.0) {
+                fov = THREE.MathUtils.clamp(52 + (1.0 - aspect) * 16, 52, 62);
+                const vFovRad = THREE.MathUtils.degToRad(fov);
+                const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * aspect);
+                dist = (5.6 / 2) / Math.tan(hFovRad / 2);
+                dist = Math.max(dist, 7.4);
+            } else {
+                fov = 44;
+                dist = 5.9;
+            }
+
+            if (for2D) {
+                return {
+                    fov,
+                    target: centerTarget,
+                    position: new THREE.Vector3(centerTarget.x, centerTarget.y, dist * 1.05)
+                };
+            }
+            return {
+                fov,
+                target: centerTarget,
+                position: new THREE.Vector3(centerTarget.x, dist * 0.16, dist)
+            };
+        }
+
+        function applyAdaptiveCamera(instant = false) {
+            const cfg = getAdaptiveCameraTransform(is2DMode);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.fov = cfg.fov;
+            camera.updateProjectionMatrix();
+            if (instant) {
+                camera.position.copy(cfg.position);
+                controls.target.copy(cfg.target);
+                controls.update();
+            }
+        }
+        applyAdaptiveCamera(true);
+
+        // ==========================================
+        // 3. ÁNH SÁNG & MÔI TRƯỜNG
+        // ==========================================
+        const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.70);
+        scene.add(hemiLight);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.08);
+        keyLight.position.set(4.2, 8.0, 6.0);
+        keyLight.castShadow = false;
+        keyLight.shadow.mapSize.set(1024, 1024);
+        keyLight.shadow.camera.near = 1;
+        keyLight.shadow.camera.far = 22;
+        const dShadow = 4.2;
+        keyLight.shadow.camera.left = -dShadow;
+        keyLight.shadow.camera.right = dShadow;
+        keyLight.shadow.camera.top = dShadow;
+        keyLight.shadow.camera.bottom = -dShadow;
+        keyLight.shadow.bias = -0.0012;
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.58);
+        rimLight.position.set(-5.5, -2.2, -4.5);
+        scene.add(rimLight);
+
+        const warmRimLight = new THREE.DirectionalLight(0xf59e0b, 0.28);
+        warmRimLight.position.set(3.5, -4.5, 3.5);
+        scene.add(warmRimLight);
+
+        const explosionLight = new THREE.PointLight(0xffb703, 0, 16);
+        scene.add(explosionLight);
+
+        const gridHelper = new THREE.GridHelper(14, 24, 0x1e293b, 0x0b1120);
+        gridHelper.position.y = -2.05;
+        scene.add(gridHelper);
+
+        const reflectiveFloorGeo = new THREE.CircleGeometry(8.5, 64);
+        const reflectiveFloorMat = new THREE.MeshPhysicalMaterial({
+            color: 0x060b16,
+            roughness: 0.55,
+            metalness: 0.12,
+            clearcoat: 0.2,
+            clearcoatRoughness: 0.4,
+            reflectivity: 0.25,
+            transparent: true,
+            opacity: 0.86
+        });
+        const reflectiveFloor = new THREE.Mesh(reflectiveFloorGeo, reflectiveFloorMat);
+        reflectiveFloor.rotation.x = -Math.PI / 2;
+        reflectiveFloor.position.y = -2.06;
+        reflectiveFloor.receiveShadow = true;
+        reflectiveFloor.visible = false;
+        scene.add(reflectiveFloor);
+
+        // Sao nền
+        const starGeo = new THREE.BufferGeometry();
+        const starCount = 220;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount * 3; i++) {
+            starPositions[i] = (Math.random() - 0.5) * 22;
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMat = new THREE.PointsMaterial({ color: 0x64748b, size: 0.05, transparent: true, opacity: 0.55 });
+        scene.add(new THREE.Points(starGeo, starMat));
+
+        // ==========================================
+        // 4. TẠO NGUYÊN TỬ & LIÊN KẾT
+        // ==========================================
+        function createAtomLabelSprite(symbol, textColor) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, 256, 256);
+            ctx.font = '800 108px Inter, system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.shadowColor = textColor === '#ffffff' ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.55)';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = textColor;
+            ctx.fillText(symbol, 128, 134);
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(material);
+            sprite.scale.set(0.58, 0.58, 1);
+            sprite.renderOrder = 10;
+            return sprite;
+        }
+
+        function createRadialGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+            grad.addColorStop(0.22, 'rgba(255, 235, 160, 0.88)');
+            grad.addColorStop(0.5, 'rgba(251, 146, 60, 0.38)');
+            grad.addColorStop(1.0, 'rgba(251, 146, 60, 0.0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 128, 128);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const glowTexture = createRadialGlowTexture();
+        const atomMap = {};
+        const atomMeshes = [];
+        const bonds = [];
+
+        ATOMS_DATA.forEach(data => {
+            const cfg = ELEMENT_CONFIG[data.element];
+            const geo = new THREE.SphereGeometry(cfg.radius, 48, 48);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: cfg.color,
+                emissive: cfg.emissive,
+                emissiveIntensity: 1.0,
+                roughness: cfg.roughness,
+                metalness: cfg.metalness,
+                clearcoat: cfg.clearcoat,
+                clearcoatRoughness: cfg.clearcoatRoughness,
+                reflectivity: cfg.reflectivity,
+                envMap: studioEnvMap,
+                envMapIntensity: 0.72,
+                sheen: 0.3,
+                sheenRoughness: 0.35,
+                sheenColor: new THREE.Color(0x93c5fd),
+                transparent: true,
+                opacity: 1.0
+            });
+
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(data.restPos3D);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            const labelSprite = createAtomLabelSprite(data.symbol, cfg.spriteColor);
+            mesh.add(labelSprite);
+
+            const haloGeo = new THREE.RingGeometry(cfg.radius * 1.22, cfg.radius * 1.36, 48);
+            const haloMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.0,
+                depthWrite: false
+            });
+            const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+            mesh.add(haloMesh);
+
+            const chargeMat = new THREE.SpriteMaterial({
+                map: glowTexture,
+                color: 0xfbbf24,
+                transparent: true,
+                opacity: 0.0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const chargeSprite = new THREE.Sprite(chargeMat);
+            chargeSprite.scale.set(cfg.radius * 3.2, cfg.radius * 3.2, 1);
+            mesh.add(chargeSprite);
+
+            const atomObj = {
+                ...data,
+                cfg,
+                mesh,
+                labelSprite,
+                haloMesh,
+                chargeSprite,
+                restPos: data.restPos3D.clone(),
+                pos: data.restPos3D.clone(),
+                vel: new THREE.Vector3(),
+                isDragging: false,
+                brokenTimer: 0,
+                recombineFlash: 0
+            };
+
+            mesh.userData.atom = atomObj;
+            atomMap[data.id] = atomObj;
+            atomMeshes.push(mesh);
+        });
+
+        // Liên kết
+        const cylBaseGeo = new THREE.CylinderGeometry(0.058, 0.058, 1, 18);
+        const upAxis = new THREE.Vector3(0, 1, 0);
+
+        BONDS_DATA.forEach(bData => {
+            const atomA = atomMap[bData.a];
+            const atomB = atomMap[bData.b];
+            const restLength3D = atomA.restPos3D.distanceTo(atomB.restPos3D);
+            const restLength2D = atomA.restPos2D.distanceTo(atomB.restPos2D);
+
+            const cylinders = [];
+            const count = bData.order === 2 ? 2 : 1;
+
+            for (let i = 0; i < count; i++) {
+                const mat = new THREE.MeshPhysicalMaterial({
+                    color: 0x38bdf8,
+                    emissive: 0x0284c7,
+                    emissiveIntensity: 0.22,
+                    roughness: 0.18,
+                    metalness: 0.22,
+                    clearcoat: 0.85,
+                    envMap: studioEnvMap,
+                    envMapIntensity: 0.75,
+                    transparent: true,
+                    opacity: 0.94
+                });
+                const cyl = new THREE.Mesh(cylBaseGeo, mat);
+                cyl.castShadow = true;
+                cyl.receiveShadow = true;
+                scene.add(cyl);
+                cylinders.push(cyl);
+            }
+
+            bonds.push({
+                ...bData,
+                atomA,
+                atomB,
+                restLength3D,
+                restLength2D,
+                restLength: restLength3D,
+                cylinders,
+                tension: 0,
+                broken: false,
+                brokenTimer: 0
+            });
+        });
+
+        // ==========================================
+        // 5. RAY TRACING & CHẾ ĐỘ 2D/3D
+        // ==========================================
+        const rayTracingBtn = document.getElementById('rayTracingBtn');
+        const rtDot = document.getElementById('rtDot');
+        const viewModeBtn = document.getElementById('viewModeBtn');
+        const viewModeLabel = document.getElementById('viewModeLabel');
+        const headerTitle = document.getElementById('headerTitle');
+
+        let cameraTransition = null;
+        let rtFrameCounter = 0;
+
+        function toggleRayTracing() {
+            isRayTracing = !isRayTracing;
+            if (isRayTracing) {
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.needsUpdate = true;
+                keyLight.castShadow = true;
+                keyLight.intensity = 1.15;
+                renderer.toneMappingExposure = 1.0;
+                if (studioEnvMap) scene.environment = studioEnvMap;
+                if (bloomPass) bloomPass.enabled = false;
+                gridHelper.visible = false;
+                reflectiveFloor.visible = !is2DMode;
+
+                const activeReflectionMap = (cubeCameraSupported && cubeRenderTarget) ? cubeRenderTarget.texture : studioEnvMap;
+                if (activeReflectionMap) {
+                    reflectiveFloorMat.envMap = activeReflectionMap;
+                    reflectiveFloorMat.envMapIntensity = 0.2;
+                    reflectiveFloorMat.needsUpdate = true;
+                }
+                Object.values(atomMap).forEach(atom => {
+                    atom.mesh.material.envMap = activeReflectionMap;
+                    atom.mesh.material.envMapIntensity = 0.58;
+                    atom.mesh.material.clearcoat = 1.0;
+                    atom.mesh.material.clearcoatRoughness = 0.04;
+                    atom.mesh.material.needsUpdate = true;
+                });
+                bonds.forEach(bond => {
+                    bond.cylinders.forEach(cyl => {
+                        cyl.material.envMap = activeReflectionMap;
+                        cyl.material.envMapIntensity = 0.45;
+                        cyl.material.needsUpdate = true;
+                    });
+                });
+                rayTracingBtn.classList.add('border-amber-400/70', 'text-amber-300', 'bg-amber-950/40');
+                rayTracingBtn.classList.remove('border-slate-700/60', 'text-slate-300');
+                rtDot.classList.remove('bg-slate-500');
+                rtDot.classList.add('bg-amber-400', 'animate-ping');
+            } else {
+                renderer.shadowMap.enabled = false;
+                keyLight.castShadow = false;
+                keyLight.intensity = 1.08;
+                renderer.toneMappingExposure = 1.05;
+                scene.environment = null;
+                if (bloomPass) bloomPass.enabled = false;
+                gridHelper.visible = !is2DMode;
+                reflectiveFloor.visible = false;
+
+                Object.values(atomMap).forEach(atom => {
+                    atom.mesh.material.envMap = studioEnvMap;
+                    atom.mesh.material.envMapIntensity = 0.72;
+                    atom.mesh.material.clearcoatRoughness = atom.cfg.clearcoatRoughness;
+                    atom.mesh.material.needsUpdate = true;
+                });
+                bonds.forEach(bond => {
+                    bond.cylinders.forEach(cyl => {
+                        cyl.material.envMap = studioEnvMap;
+                        cyl.material.envMapIntensity = 0.75;
+                        cyl.material.needsUpdate = true;
+                    });
+                });
+                rayTracingBtn.classList.remove('border-amber-400/70', 'text-amber-300', 'bg-amber-950/40');
+                rayTracingBtn.classList.add('border-slate-700/60', 'text-slate-300');
+                rtDot.classList.add('bg-slate-500');
+                rtDot.classList.remove('bg-amber-400', 'animate-ping');
+            }
+        }
+
+        function setViewMode(enable2D) {
+            is2DMode = enable2D;
+            if (is2DMode) {
+                viewModeLabel.textContent = 'Chế độ: 2D phẳng';
+                headerTitle.textContent = 'CH₃COOH • Công thức 2D';
+                viewModeBtn.classList.remove('text-sky-300', 'border-sky-500/40');
+                viewModeBtn.classList.add('text-emerald-300', 'border-emerald-500/50');
+                controls.enableRotate = false;
+                controls.screenSpacePanning = true;
+                gridHelper.visible = false;
+                reflectiveFloor.visible = false;
+                Object.values(atomMap).forEach(atom => {
+                    atom.restPos.copy(atom.restPos2D);
+                    atom.vel.set(0, 0, 0);
+                });
+                bonds.forEach(bond => { bond.restLength = bond.restLength2D; });
+            } else {
+                viewModeLabel.textContent = 'Chế độ: 3D';
+                headerTitle.textContent = 'CH₃COOH • Mô phỏng 3D';
+                viewModeBtn.classList.add('text-sky-300', 'border-sky-500/40');
+                viewModeBtn.classList.remove('text-emerald-300', 'border-emerald-500/50');
+                controls.enableRotate = true;
+                gridHelper.visible = !isRayTracing;
+                reflectiveFloor.visible = isRayTracing;
+                Object.values(atomMap).forEach(atom => {
+                    atom.restPos.copy(atom.restPos3D);
+                    atom.vel.set(0, 0, 0);
+                });
+                bonds.forEach(bond => { bond.restLength = bond.restLength3D; });
+            }
+            const dest = getAdaptiveCameraTransform(is2DMode);
+            cameraTransition = {
+                targetPos: dest.position,
+                targetLook: dest.target,
+                progress: 0
+            };
+        }
+
+        rayTracingBtn.addEventListener('click', toggleRayTracing);
+        viewModeBtn.addEventListener('click', () => setViewMode(!is2DMode));
+
+        // ==========================================
+        // 6. HỆ THỐNG THU NĂNG LƯỢNG + HIỆU ỨNG NỔ
+        // ==========================================
+        const photonParticles = [];
+        const shockwaveRings = [];
+        const coreFlashes = [];
+        const lightningBolts = [];
+        let totalReleasedEnergy = 0;
+        let brokenBondCount = 0;
+
+        const infoCard = document.getElementById('infoCard');
+        const atomBadge = document.getElementById('atomBadge');
+        const atomName = document.getElementById('atomName');
+        const atomGroupTag = document.getElementById('atomGroupTag');
+        const atomHybridTag = document.getElementById('atomHybridTag');
+        const atomGeometryTag = document.getElementById('atomGeometryTag');
+        const atomRole = document.getElementById('atomRole');
+        const atomBonds = document.getElementById('atomBonds');
+        const closeInfoBtn = document.getElementById('closeInfoBtn');
+
+        const tensionBar = document.getElementById('tensionBar');
+        const tensionPercent = document.getElementById('tensionPercent');
+        const totalEnergyDisplay = document.getElementById('totalEnergyDisplay');
+        const bondCountDisplay = document.getElementById('bondCountDisplay');
+        const energyToast = document.getElementById('energyToast');
+        const energyToastTitle = document.getElementById('energyToastTitle');
+        const energyToastDesc = document.getElementById('energyToastDesc');
+        let toastTimeout = null;
+
+        function createJaggedLightning(posA, posB, colorHex = 0xfef08a, segments = 14, jitter = 0.28) {
+            const points = [];
+            for (let i = 0; i <= segments; i++) {
+                const t = i / segments;
+                const pt = new THREE.Vector3().lerpVectors(posA, posB, t);
+                if (i > 0 && i < segments) {
+                    const env = Math.sin(t * Math.PI);
+                    pt.x += (Math.random() - 0.5) * jitter * env;
+                    pt.y += (Math.random() - 0.5) * jitter * env;
+                    pt.z += (Math.random() - 0.5) * jitter * env;
+                }
+                points.push(pt);
+            }
+            const geo = new THREE.BufferGeometry().setFromPoints(points);
+            const mat = new THREE.LineBasicMaterial({
+                color: colorHex,
+                transparent: true,
+                opacity: 1.0,
+                blending: THREE.AdditiveBlending
+            });
+            const line = new THREE.Line(geo, mat);
+            scene.add(line);
+            return line;
+        }
+
+        // Giải phóng năng lượng chỉ khi TẠO LẠI liên kết (đúng hóa học)
+        function triggerEnergyReleaseOnRecombine(midPos, atomA, atomB, bond) {
+            totalReleasedEnergy += bond.energy;
+            brokenBondCount += 1;
+            totalEnergyDisplay.textContent = `${totalReleasedEnergy.toLocaleString('vi-VN')} kJ/mol`;
+            bondCountDisplay.textContent = `${brokenBondCount} lần tái liên kết`;
+
+            explosionLight.position.copy(midPos);
+            explosionLight.intensity = 15.0;
+            explosionLight.color.setHex(bond.order === 2 ? 0xfef08a : 0xff9f1c);
+
+            // Core flash
+            const flashMat = new THREE.SpriteMaterial({
+                map: glowTexture,
+                color: 0xffffff,
+                transparent: true,
+                opacity: 1.0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const flashSprite = new THREE.Sprite(flashMat);
+            flashSprite.position.copy(midPos);
+            flashSprite.scale.set(0.55, 0.55, 1);
+            scene.add(flashSprite);
+            coreFlashes.push({ sprite: flashSprite, life: 1.0, maxScale: 5.0 });
+
+            // Shockwave
+            const ringColors = [0xfef08a, 0xf97316, 0x38bdf8];
+            for (let r = 0; r < 3; r++) {
+                const ringGeo = new THREE.RingGeometry(0.1, 0.22, 48);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: ringColors[r],
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.95,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+                ringMesh.position.copy(midPos);
+                if (r === 0) ringMesh.lookAt(camera.position);
+                else ringMesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+                scene.add(ringMesh);
+                shockwaveRings.push({
+                    mesh: ringMesh,
+                    life: 1.0,
+                    speed: 7.0 + r * 2.3,
+                    delay: r * 0.035
+                });
+            }
+
+            // Photons
+            const palette = [0xffffff, 0xfef08a, 0xf59e0b, 0xf43f5e, 0x38bdf8, 0xc084fc, 0x4ade80];
+            for (let i = 0; i < 150; i++) {
+                const colorHex = palette[Math.floor(Math.random() * palette.length)];
+                const pMat = new THREE.SpriteMaterial({
+                    map: glowTexture,
+                    color: colorHex,
+                    transparent: true,
+                    opacity: 1.0,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                const pSprite = new THREE.Sprite(pMat);
+                pSprite.position.copy(midPos);
+                const baseScale = 0.12 + Math.random() * 0.26;
+                pSprite.scale.set(baseScale, baseScale, 1);
+                scene.add(pSprite);
+
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const speed = 2.5 + Math.random() * 6.8;
+
+                photonParticles.push({
+                    sprite: pSprite,
+                    vel: new THREE.Vector3(
+                        Math.sin(phi) * Math.cos(theta) * speed,
+                        Math.sin(phi) * Math.sin(theta) * speed,
+                        Math.cos(phi) * speed
+                    ),
+                    baseScale,
+                    life: 1.0,
+                    decay: 0.7 + Math.random() * 0.8
+                });
+            }
+
+            // Lightning
+            for (let b = 0; b < 5; b++) {
+                const boltColor = b % 2 === 0 ? 0xfef08a : 0x38bdf8;
+                const line = createJaggedLightning(atomA.pos, atomB.pos, boltColor, 14, 0.38);
+                lightningBolts.push({ line, life: 1.0, decay: 2.3 + Math.random() });
+            }
+
+            // Toast – giải phóng khi tạo liên kết
+            energyToastTitle.textContent = `⚡ +${bond.energy} kJ/mol | ${bond.name}`;
+            energyToastDesc.textContent = `Giải phóng năng lượng khi tạo liên kết mới`;
+            energyToast.classList.remove('opacity-0', 'scale-90');
+            energyToast.classList.add('opacity-100', 'scale-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                energyToast.classList.remove('opacity-100', 'scale-100');
+                energyToast.classList.add('opacity-0', 'scale-90');
+            }, 2400);
+        }
+
+        // Hiệu ứng nhỏ khi đứt liên kết (hấp thụ – không cộng năng lượng)
+        function triggerBondBreakSnap(midPos) {
+            explosionLight.position.copy(midPos);
+            explosionLight.intensity = 4.5;
+            explosionLight.color.setHex(0x94a3b8);
+
+            const flashMat = new THREE.SpriteMaterial({
+                map: glowTexture,
+                color: 0xcbd5e1,
+                transparent: true,
+                opacity: 0.7,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const flashSprite = new THREE.Sprite(flashMat);
+            flashSprite.position.copy(midPos);
+            flashSprite.scale.set(0.35, 0.35, 1);
+            scene.add(flashSprite);
+            coreFlashes.push({ sprite: flashSprite, life: 0.55, maxScale: 2.2 });
+        }
+
+        // ==========================================
+        // 7. TƯƠNG TÁC
+        // ==========================================
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        const dragPlane = new THREE.Plane();
+        const dragOffset = new THREE.Vector3();
+        const planeIntersect = new THREE.Vector3();
+
+        let hoveredAtom = null;
+        let selectedAtom = null;
+        let draggedAtom = null;
+
+        function updatePointerCoords(clientX, clientY) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        }
+
+        function showAtomCard(atom) {
+            if (!atom) {
+                infoCard.classList.add('opacity-0', 'translate-y-3', 'pointer-events-none');
+                infoCard.classList.remove('opacity-100', 'translate-y-0', 'pointer-events-auto');
+                setTimeout(() => {
+                    if (!selectedAtom) infoCard.classList.add('hidden');
+                }, 180);
+                return;
+            }
+            infoCard.classList.remove('hidden');
+            atomBadge.className = `w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shadow border border-white/25 shrink-0 ${atom.cfg.badgeBg}`;
+            atomBadge.textContent = atom.symbol;
+            atomName.textContent = atom.name;
+            atomGroupTag.textContent = atom.group;
+            atomHybridTag.textContent = atom.hybrid;
+            atomGeometryTag.textContent = atom.geometry;
+            atomRole.textContent = atom.role;
+            atomBonds.textContent = atom.bondsDesc;
+
+            requestAnimationFrame(() => {
+                infoCard.classList.remove('opacity-0', 'translate-y-3', 'pointer-events-none');
+                infoCard.classList.add('opacity-100', 'translate-y-0', 'pointer-events-auto');
+            });
+        }
+
+        function getIntersectedAtom() {
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObjects(atomMeshes, false);
+            return intersects.length > 0 ? intersects[0].object.userData.atom : null;
+        }
+
+        function onPointerDown(e) {
+            if (e.target.closest('button') || e.target.closest('#infoCard')) return;
+            updatePointerCoords(e.clientX, e.clientY);
+            const hitAtom = getIntersectedAtom();
+            if (hitAtom) {
+                draggedAtom = hitAtom;
+                draggedAtom.isDragging = true;
+                controls.enabled = false;
+                selectedAtom = hitAtom;
+                showAtomCard(hitAtom);
+                if (is2DMode) {
+                    dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 0));
+                } else {
+                    const camDir = new THREE.Vector3();
+                    camera.getWorldDirection(camDir);
+                    dragPlane.setFromNormalAndCoplanarPoint(camDir, hitAtom.pos);
+                }
+                raycaster.setFromCamera(pointer, camera);
+                if (raycaster.ray.intersectPlane(dragPlane, planeIntersect)) {
+                    dragOffset.copy(hitAtom.pos).sub(planeIntersect);
+                }
+            } else {
+                controls.enabled = true;
+                if (selectedAtom) {
+                    selectedAtom = null;
+                    showAtomCard(null);
+                }
+            }
+        }
+
+        function onPointerMove(e) {
+            updatePointerCoords(e.clientX, e.clientY);
+            if (draggedAtom) {
+                raycaster.setFromCamera(pointer, camera);
+                if (raycaster.ray.intersectPlane(dragPlane, planeIntersect)) {
+                    const targetPos = planeIntersect.clone().add(dragOffset);
+                    if (is2DMode) targetPos.z = 0;
+                    targetPos.clampLength(0, 4.5);
+                    draggedAtom.pos.copy(targetPos);
+                    draggedAtom.vel.set(0, 0, 0);
+                }
+                renderer.domElement.style.cursor = 'grabbing';
+                return;
+            }
+            const hitAtom = getIntersectedAtom();
+            hoveredAtom = hitAtom;
+            renderer.domElement.style.cursor = hitAtom ? 'grab' : 'default';
+        }
+
+        function onPointerUp() {
+            if (draggedAtom) {
+                draggedAtom.isDragging = false;
+                draggedAtom = null;
+            }
+            controls.enabled = true;
+            renderer.domElement.style.cursor = hoveredAtom ? 'grab' : 'default';
+        }
+
+        const domElem = renderer.domElement;
+        domElem.addEventListener('pointerdown', onPointerDown);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
+
+        closeInfoBtn.addEventListener('click', () => {
+            selectedAtom = null;
+            hoveredAtom = null;
+            showAtomCard(null);
+        });
+
+        document.getElementById('resetCameraBtn').addEventListener('click', () => {
+            const dest = getAdaptiveCameraTransform(is2DMode);
+            cameraTransition = {
+                targetPos: dest.position,
+                targetLook: dest.target,
+                progress: 0
+            };
+            selectedAtom = null;
+            hoveredAtom = null;
+            draggedAtom = null;
+            controls.enabled = true;
+            showAtomCard(null);
+
+            // Reset vật lý nhưng GIỮ năng lượng đã thu
+            Object.values(atomMap).forEach(atom => {
+                atom.pos.copy(atom.restPos);
+                atom.vel.set(0, 0, 0);
+                atom.isDragging = false;
+                atom.brokenTimer = 0;
+            });
+            bonds.forEach(bond => {
+                bond.broken = false;
+                bond.brokenTimer = 0;
+                bond.tension = 0;
+            });
+        });
+
+        // ==========================================
+        // 8. VẬT LÝ + RENDER
+        // ==========================================
+        const clock = new THREE.Clock();
+        const springK = 24.0;
+        const damping = 0.86;
+
+        function updateSimulation(dt, elapsed) {
+            const activeFocusAtom = draggedAtom || selectedAtom || hoveredAtom;
+
+            if (cameraTransition) {
+                cameraTransition.progress = Math.min(1, cameraTransition.progress + dt * 4.5);
+                const ease = 1 - Math.pow(1 - cameraTransition.progress, 3);
+                camera.position.lerp(cameraTransition.targetPos, ease * 0.35);
+                controls.target.lerp(cameraTransition.targetLook, ease * 0.35);
+                if (cameraTransition.progress >= 1 || camera.position.distanceTo(cameraTransition.targetPos) < 0.02) {
+                    camera.position.copy(cameraTransition.targetPos);
+                    controls.target.copy(cameraTransition.targetLook);
+                    cameraTransition = null;
+                }
+            }
+
+            const atoms = Object.values(atomMap);
+            const forces = new Map();
+            const atomMass = { C: 1.50, O: 1.25, H: 0.70 };
+
+            atoms.forEach(atom => {
+                forces.set(atom, new THREE.Vector3());
+                if (atom.brokenTimer > 0) {
+                    atom.brokenTimer -= dt;
+                    if (atom.brokenTimer <= 0) {
+                        atom.brokenTimer = 0;
+                        atom.recombineFlash = 1.0;
+                    }
+                }
+                if (!atom.isDragging) {
+                    const idleWave = new THREE.Vector3(
+                        Math.sin(elapsed * 1.3 + atom.restPos.x * 2) * 0.007,
+                        Math.cos(elapsed * 1.15 + atom.restPos.y * 2) * 0.007,
+                        is2DMode ? 0 : Math.sin(elapsed * 1.4 + atom.restPos.z * 2) * 0.007
+                    );
+                    const target = atom.restPos.clone().add(idleWave);
+                    const anchorK = atom.brokenTimer > 0 ? 1.8 : 6.5;
+                    forces.get(atom).add(target.sub(atom.pos).multiplyScalar(anchorK));
+                }
+            });
+
+            bonds.forEach(bond => {
+                if (bond.broken) return;
+                const delta = new THREE.Vector3().subVectors(bond.atomB.pos, bond.atomA.pos);
+                const distance = Math.max(delta.length(), 0.0001);
+                const extension = distance - bond.restLength;
+                const direction = delta.multiplyScalar(1 / distance);
+                const bondK = bond.order === 2 ? 28 : 20;
+                const springForce = direction.multiplyScalar(extension * bondK);
+                if (!bond.atomA.isDragging) forces.get(bond.atomA).add(springForce);
+                if (!bond.atomB.isDragging) forces.get(bond.atomB).sub(springForce);
+            });
+
+            atoms.forEach(atom => {
+                if (!atom.isDragging) {
+                    const mass = atomMass[atom.element] || 1;
+                    atom.vel.addScaledVector(forces.get(atom), dt / mass);
+                    atom.vel.multiplyScalar(Math.exp(-2.6 * dt));
+                    atom.pos.addScaledVector(atom.vel, dt);
+                    if (is2DMode) {
+                        atom.pos.z = 0;
+                        atom.vel.z = 0;
+                    }
+                } else {
+                    atom.vel.set(0, 0, 0);
+                }
+                atom.mesh.position.copy(atom.pos);
+                atom.haloMesh.lookAt(camera.position);
+            });
+
+            let maxCurrentTension = 0;
+
+            bonds.forEach(bond => {
+                if (bond.broken) {
+                    bond.brokenTimer -= dt;
+                    bond.tension = 0;
+                    bond.cylinders.forEach(cyl => cyl.visible = false);
+
+                    // Khi hết thời gian → tái liên kết → GIẢI PHÓNG năng lượng (đúng hóa học)
+                    if (bond.brokenTimer <= 0) {
+                        bond.broken = false;
+                        const midPos = new THREE.Vector3().addVectors(bond.atomA.pos, bond.atomB.pos).multiplyScalar(0.5);
+                        triggerEnergyReleaseOnRecombine(midPos, bond.atomA, bond.atomB, bond);
+                    }
+                    return;
+                }
+
+                const diff = new THREE.Vector3().subVectors(bond.atomB.pos, bond.atomA.pos);
+                const dist = diff.length();
+                const stretch = Math.max(0, dist - bond.restLength);
+                const ratio = Math.min(1.0, stretch / bond.maxStretch);
+                bond.tension = ratio;
+                if (ratio > maxCurrentTension) maxCurrentTension = ratio;
+
+                // Đứt liên kết khi sức căng ≥ 99% → HẤP THỤ (không cộng năng lượng)
+                if (ratio >= 0.99 && (bond.atomA.isDragging || bond.atomB.isDragging)) {
+                    bond.broken = true;
+                    bond.brokenTimer = 1.6;
+                    bond.cylinders.forEach(cyl => cyl.visible = false);
+
+                    const midPos = new THREE.Vector3().addVectors(bond.atomA.pos, bond.atomB.pos).multiplyScalar(0.5);
+                    triggerBondBreakSnap(midPos); // chỉ hiệu ứng nhỏ, không cộng NL
+
+                    const recoilDir = diff.clone().normalize();
+                    if (bond.atomB.isDragging) {
+                        bond.atomB.isDragging = false;
+                        draggedAtom = null;
+                        bond.atomB.brokenTimer = 1.6;
+                        bond.atomB.vel.copy(recoilDir.multiplyScalar(3.6));
+                    } else if (bond.atomA.isDragging) {
+                        bond.atomA.isDragging = false;
+                        draggedAtom = null;
+                        bond.atomA.brokenTimer = 1.6;
+                        bond.atomA.vel.copy(recoilDir.multiplyScalar(-3.6));
+                    }
+                    return;
+                }
+
+                const dir = diff.clone().normalize();
+                const quat = new THREE.Quaternion().setFromUnitVectors(upAxis, dir);
+                const mid = new THREE.Vector3().addVectors(bond.atomA.pos, bond.atomB.pos).multiplyScalar(0.5);
+
+                let perp = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 0, 1));
+                if (perp.lengthSq() < 0.001) perp.set(0, 1, 0);
+                perp.normalize();
+
+                const bondColor = new THREE.Color();
+                if (ratio < 0.42) {
+                    bondColor.setHex(0x38bdf8).lerp(new THREE.Color(0xfacc15), ratio / 0.42);
+                } else {
+                    bondColor.setHex(0xfacc15).lerp(new THREE.Color(0xf43f5e), (ratio - 0.42) / 0.58);
+                }
+
+                const isBondRelated = !activeFocusAtom || bond.atomA === activeFocusAtom || bond.atomB === activeFocusAtom;
+                const targetOpacity = isBondRelated ? 0.94 : 0.13;
+
+                bond.cylinders.forEach((cyl, idx) => {
+                    cyl.visible = true;
+                    cyl.position.copy(mid);
+                    if (bond.order === 2) {
+                        const offsetSign = idx === 0 ? 1 : -1;
+                        cyl.position.addScaledVector(perp, offsetSign * 0.085);
+                    }
+                    cyl.quaternion.copy(quat);
+                    const radiusScale = Math.max(0.52, 1.0 - ratio * 0.38);
+                    cyl.scale.set(radiusScale, Math.max(0.05, dist), radiusScale);
+                    cyl.material.color.copy(bondColor);
+                    cyl.material.emissive.copy(bondColor);
+                    cyl.material.emissiveIntensity = 0.22 + ratio * 1.5;
+                    cyl.material.opacity += (targetOpacity - cyl.material.opacity) * 0.22;
+                });
+            });
+
+            // Làm tối nguyên tử không liên quan + hiệu ứng
+            Object.values(atomMap).forEach(atom => {
+                const isFocused = !activeFocusAtom || atom === activeFocusAtom;
+                const targetOpacity = isFocused ? 1.0 : 0.16;
+                const targetScale = (atom === activeFocusAtom) ? 1.11 : (isFocused ? 1.0 : 0.93);
+
+                atom.mesh.material.opacity += (targetOpacity - atom.mesh.material.opacity) * 0.22;
+                atom.labelSprite.material.opacity = isFocused ? 1.0 : 0.18;
+                atom.mesh.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.2);
+
+                const targetHaloOpacity = (atom === activeFocusAtom) ? 0.82 : 0.0;
+                atom.haloMesh.material.opacity += (targetHaloOpacity - atom.haloMesh.material.opacity) * 0.25;
+                if (atom === activeFocusAtom) {
+                    const pulse = 1.0 + Math.sin(elapsed * 5.8) * 0.055;
+                    atom.haloMesh.scale.set(pulse, pulse, 1);
+                }
+
+                if (atom.isDragging && maxCurrentTension > 0.52) {
+                    const glowRatio = (maxCurrentTension - 0.52) / 0.48;
+                    atom.chargeSprite.material.opacity = glowRatio * 0.92;
+                    const s = atom.cfg.radius * (3.0 + glowRatio * 2.6 + Math.sin(elapsed * 26) * 0.35);
+                    atom.chargeSprite.scale.set(s, s, 1);
+                } else {
+                    atom.chargeSprite.material.opacity *= 0.82;
+                }
+
+                if (atom.recombineFlash > 0) {
+                    atom.recombineFlash -= dt * 2.0;
+                    atom.mesh.material.emissive.setHex(0x38bdf8);
+                    atom.mesh.material.emissiveIntensity = Math.max(0, atom.recombineFlash * 1.6);
+                } else {
+                    atom.mesh.material.emissive.setHex(atom.cfg.emissive);
+                    atom.mesh.material.emissiveIntensity = 1.0;
+                }
+            });
+
+            // UI sức căng
+            const pct = Math.round(maxCurrentTension * 100);
+            tensionPercent.textContent = `${pct}%`;
+            tensionBar.style.width = `${pct}%`;
+            if (pct < 42) {
+                tensionBar.style.backgroundColor = '#34d399';
+            } else if (pct < 78) {
+                tensionBar.style.backgroundColor = '#fbbf24';
+            } else {
+                tensionBar.style.backgroundColor = '#f43f5e';
+            }
+
+            // Cập nhật particle systems
+            for (let i = photonParticles.length - 1; i >= 0; i--) {
+                const p = photonParticles[i];
+                p.life -= dt * p.decay;
+                if (p.life <= 0) {
+                    scene.remove(p.sprite);
+                    p.sprite.material.dispose();
+                    photonParticles.splice(i, 1);
+                    continue;
+                }
+                p.vel.multiplyScalar(0.945);
+                p.sprite.position.addScaledVector(p.vel, dt);
+                p.sprite.material.opacity = Math.pow(p.life, 1.25);
+                const curScale = p.baseScale * (0.35 + p.life * 0.95);
+                p.sprite.scale.set(curScale, curScale, 1);
+            }
+
+            for (let i = shockwaveRings.length - 1; i >= 0; i--) {
+                const r = shockwaveRings[i];
+                if (r.delay > 0) {
+                    r.delay -= dt;
+                    continue;
+                }
+                r.life -= dt * 1.9;
+                if (r.life <= 0) {
+                    scene.remove(r.mesh);
+                    r.mesh.geometry.dispose();
+                    r.mesh.material.dispose();
+                    shockwaveRings.splice(i, 1);
+                    continue;
+                }
+                const expand = 1.0 + (1.0 - r.life) * r.speed * 3.4;
+                r.mesh.scale.set(expand, expand, 1);
+                r.mesh.material.opacity = r.life * 0.88;
+            }
+
+            for (let i = coreFlashes.length - 1; i >= 0; i--) {
+                const f = coreFlashes[i];
+                f.life -= dt * 3.4;
+                if (f.life <= 0) {
+                    scene.remove(f.sprite);
+                    f.sprite.material.dispose();
+                    coreFlashes.splice(i, 1);
+                    continue;
+                }
+                const s = 0.55 + (1.0 - f.life) * f.maxScale;
+                f.sprite.scale.set(s, s, 1);
+                f.sprite.material.opacity = f.life;
+            }
+
+            for (let i = lightningBolts.length - 1; i >= 0; i--) {
+                const b = lightningBolts[i];
+                b.life -= dt * b.decay;
+                if (b.life <= 0) {
+                    scene.remove(b.line);
+                    b.line.geometry.dispose();
+                    b.line.material.dispose();
+                    lightningBolts.splice(i, 1);
+                    continue;
+                }
+                b.line.material.opacity = b.life;
+            }
+
+            if (explosionLight.intensity > 0.04) {
+                explosionLight.intensity *= 0.86;
+            } else {
+                explosionLight.intensity = 0;
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            updateSimulation(dt, elapsed);
+            controls.update();
+
+            if (isRayTracing && cubeCameraSupported && cubeCamera) {
+                rtFrameCounter++;
+                if (rtFrameCounter % 12 === 0) {
+                    try {
+                        const prevFloorVis = reflectiveFloor.visible;
+                        reflectiveFloor.visible = false;
+                        cubeCamera.update(renderer, scene);
+                        reflectiveFloor.visible = prevFloorVis;
+                    } catch (err) {
+                        cubeCameraSupported = false;
+                    }
+                }
+            }
+
+            if (isRayTracing && postProcessingSupported && composer) {
+                try {
+                    composer.render();
+                } catch (err) {
+                    postProcessingSupported = false;
+                    renderer.render(scene, camera);
+                }
+            } else {
+                renderer.render(scene, camera);
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            applyAdaptiveCamera(true);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.onload = () => {
+            animate();
+        };
+    </script>
+</body>
+</html>
